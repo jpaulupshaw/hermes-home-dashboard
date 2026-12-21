@@ -96,7 +96,9 @@ async def set_layout(body: "LayoutBody") -> Dict[str, Any]:
 async def get_desktop_system() -> Dict[str, Any]:
     from hermes_cli.web_routers.status import get_system_stats
 
-    return await get_system_stats()
+    # v1: get_system_stats is sync (FastAPI runs it on a worker thread);
+    # awaiting it raises TypeError: 'dict' object can't be awaited.
+    return await asyncio.to_thread(get_system_stats)
 
 
 @router.get("/analytics")
@@ -121,8 +123,11 @@ async def get_desktop_sessions(
 ) -> Dict[str, Any]:
     from hermes_cli.web_routers.sessions import get_sessions
 
+    # v1: get_sessions takes a required `request` first arg (unused in the
+    # body; FastAPI normally injects it). Pass None and run sync in a thread.
     return await asyncio.to_thread(
         get_sessions,
+        None,
         limit=max(1, min(100, limit)),
         offset=max(0, offset),
         order="recent",
